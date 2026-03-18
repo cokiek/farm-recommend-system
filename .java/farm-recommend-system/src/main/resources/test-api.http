@@ -1,0 +1,31 @@
+### 配置环境（修改为你的数据库实际配置，可选）
+@baseUrl = http://localhost:8080
+@username = test001
+@password = 123456
+@nickname = 测试用户
+@phone = 13800138000
+
+### 1. 测试用户注册接口（POST）
+POST {{baseUrl}}/user/register
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}",
+  "nickname": "{{nickname}}",
+  "phone": "{{phone}}"
+}
+
+### 2. 测试用户登录接口（POST）
+# 注意：注册成功后再运行这个请求
+POST {{baseUrl}}/user/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### 3. 测试GET请求（兜底验证，可选）
+# 若后端兼容了GET，可运行这个测试
+GET {{baseUrl}}/user/login?username={{username}}&password={{password}}

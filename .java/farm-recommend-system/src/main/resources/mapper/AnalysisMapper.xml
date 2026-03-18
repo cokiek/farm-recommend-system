@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.example.farmrecommendsystem.mapper.AnalysisMapper">
+
+    <!-- ==================== 耕地 - 作物交叉分析 ==================== -->
+    
+    <!-- 按聚类和作物分组统计 -->
+    <select id="groupByClusterAndCrop" resultType="java.util.Map">
+        SELECT
+            fl.cluster_label,
+            c.crop_name,
+            COUNT(DISTINCT fl.id) as farmland_count,
+            ROUND(AVG(pr.actual_yield), 2) as avg_yield,
+            ROUND(AVG(c.economic_benefit), 2) as avg_benefit,
+            ROUND(AVG(rf.rating), 2) as avg_rating,
+            COUNT(DISTINCT rf.id) as feedback_count
+        FROM farm_land fl
+        LEFT JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+        LEFT JOIN crop c ON pr.crop_id = c.id
+        LEFT JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code AND (pr.crop_id = rf.crop_id OR pr.crop_id IS NULL)
+        WHERE fl.cluster_label IS NOT NULL AND c.crop_name IS NOT NULL
+        GROUP BY fl.cluster_label, c.crop_name
+        ORDER BY fl.cluster_label, farmland_count DESC
+    </select>
+    
+    <!-- 按土壤质地和作物分组统计 -->
+    <select id="groupBySoilTextureAndCrop" resultType="java.util.Map">
+        SELECT
+            fl.soil_texture,
+            c.crop_name,
+            COUNT(DISTINCT fl.id) as farmland_count,
+            ROUND(AVG(pr.actual_yield), 2) as avg_yield,
+            ROUND(AVG(c.economic_benefit), 2) as avg_benefit,
+            ROUND(AVG(rf.rating), 2) as avg_rating
+        FROM farm_land fl
+        LEFT JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+        LEFT JOIN crop c ON pr.crop_id = c.id
+        LEFT JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code AND pr.crop_id = rf.crop_id
+        WHERE fl.soil_texture IS NOT NULL AND fl.soil_texture != '' AND c.crop_name IS NOT NULL
+        GROUP BY fl.soil_texture, c.crop_name
+        ORDER BY fl.soil_texture, avg_yield DESC
+    </select>
+
+    <!-- 按聚类统计作物产量和评分 -->
+    <select id="getClusterYieldAndRating" resultType="java.util.Map">
+        SELECT
+            fl.cluster_label,
+            COUNT(DISTINCT fl.id) as farmland_count,
+            ROUND(AVG(pr.actual_yield), 2) as avg_yield,
+            ROUND(MAX(pr.actual_yield), 2) as max_yield,
+            ROUND(MIN(pr.actual_yield), 2) as min_yield,
+            ROUND(AVG(rf.rating), 2) as avg_rating,
+            COUNT(DISTINCT pr.id) as planting_count
+        FROM farm_land fl
+        LEFT JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+        LEFT JOIN recommend_feedback rf ON pr.crop_id = rf.crop_id AND pr.user_id = rf.user_id
+        WHERE fl.cluster_label IS NOT NULL
+        GROUP BY fl.cluster_label
+        ORDER BY fl.cluster_label
+    </select>
+    
+    <!-- ==================== 时间趋势分析 ==================== -->
+
+    <!-- 按月统计种植记录 -->
+    <select id="countPlantingByMonth" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(planting_date, '%Y-%m') as period,
+            COUNT(*) as count,
+            SUM(CASE WHEN status = 'HARVESTED' THEN 1 ELSE 0 END) as harvested_count,
+            ROUND(AVG(actual_yield), 2) as avg_yield
+        FROM planting_record
+        WHERE planting_date IS NOT NULL
+          AND planting_date BETWEEN #{start} AND #{end}
+        GROUP BY DATE_FORMAT(planting_date, '%Y-%m')
+        ORDER BY period
+    </select>
+
+    <!-- 按季度统计平均产量 -->
+    <select id="avgYieldByQuarter" resultType="java.util.Map">
+        SELECT
+            CONCAT(DATE_FORMAT(planting_date, '%Y'), '-Q', QUARTER(planting_date)) as period,
+            COUNT(*) as count,
+            ROUND(AVG(actual_yield), 2) as avg_yield,
+            ROUND(SUM(actual_yield), 2) as total_yield
+        FROM planting_record
+        WHERE planting_date IS NOT NULL
+          AND actual_yield IS NOT NULL
+          AND planting_date BETWEEN #{start} AND #{end}
+        GROUP BY YEAR(planting_date), QUARTER(planting_date)
+        ORDER BY period
+    </select>
+
+    <!-- 按年统计作物种类增长 -->
+    <select id="countCropsByYear" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y') as period,
+            COUNT(DISTINCT id) as count
+        FROM crop
+        WHERE create_time IS NOT NULL
+          AND create_time BETWEEN #{start} AND #{end}
+        GROUP BY DATE_FORMAT(create_time, '%Y')
+        ORDER BY period
+    </select>
+
+    <!-- 按月统计反馈数量 -->
+    <select id="countFeedbackByMonth" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(create_time, '%Y-%m') as period,
+            COUNT(*) as count,
+            ROUND(AVG(rating), 2) as avg_rating
+        FROM recommend_feedback
+        WHERE create_time IS NOT NULL
+          AND create_time BETWEEN #{start} AND #{end}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        ORDER BY period
+    </select>
+    
+    <!-- ==================== 相关性分析 ==================== -->
+    
+    <!-- 获取土壤肥力与产量的相关数据 -->
+    <select id="getFertilityYieldData" resultType="java.util.Map">
+        SELECT 
+            fl.soil_fertility as x_value,
+            pr.actual_yield as y_value,
+            fl.land_code,
+            c.crop_name
+        FROM farm_land fl
+        INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+        LEFT JOIN crop c ON pr.crop_id = c.id
+        WHERE fl.soil_fertility IS NOT NULL 
+          AND pr.actual_yield IS NOT NULL
+        ORDER BY fl.soil_fertility
+    </select>
+    
+    <!-- 获取降水量与评分的相关数据 -->
+    <select id="getRainfallRatingData" resultType="java.util.Map">
+        SELECT 
+            fl.rainfall as x_value,
+            rf.rating as y_value,
+            fl.land_code,
+            c.crop_name
+        FROM farm_land fl
+        INNER JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code
+        LEFT JOIN crop c ON rf.crop_id = c.id
+        WHERE fl.rainfall IS NOT NULL 
+          AND rf.rating IS NOT NULL
+        ORDER BY fl.rainfall
+    </select>
+    
+    <!-- 获取日照时长与经济效益的相关数据 -->
+    <select id="getSunshineBenefitData" resultType="java.util.Map">
+        SELECT 
+            fl.sunshine as x_value,
+            c.economic_benefit as y_value,
+            fl.land_code,
+            c.crop_name
+        FROM farm_land fl
+        INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+        INNER JOIN crop c ON pr.crop_id = c.id
+        WHERE fl.sunshine IS NOT NULL 
+          AND c.economic_benefit IS NOT NULL
+        ORDER BY fl.sunshine
+    </select>
+    
+    <!-- 获取任意两个因子的相关数据（通用方法） -->
+    <select id="getCorrelationData" resultType="java.util.Map">
+        <choose>
+            <!-- 土壤肥力 -->
+            <when test="factor1 == 'fertility' and factor2 == 'yield'">
+                SELECT fl.soil_fertility as x_value, pr.actual_yield as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                LEFT JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.soil_fertility IS NOT NULL AND pr.actual_yield IS NOT NULL
+            </when>
+            <when test="factor1 == 'fertility' and factor2 == 'rating'">
+                SELECT fl.soil_fertility as x_value, rf.rating as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code
+                LEFT JOIN crop c ON rf.crop_id = c.id
+                WHERE fl.soil_fertility IS NOT NULL AND rf.rating IS NOT NULL
+            </when>
+            <when test="factor1 == 'fertility' and factor2 == 'benefit'">
+                SELECT fl.soil_fertility as x_value, c.economic_benefit as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                INNER JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.soil_fertility IS NOT NULL AND c.economic_benefit IS NOT NULL
+            </when>
+            <!-- 降水量 -->
+            <when test="factor1 == 'rainfall' and factor2 == 'yield'">
+                SELECT fl.rainfall as x_value, pr.actual_yield as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                LEFT JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.rainfall IS NOT NULL AND pr.actual_yield IS NOT NULL
+            </when>
+            <when test="factor1 == 'rainfall' and factor2 == 'rating'">
+                SELECT fl.rainfall as x_value, rf.rating as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code
+                LEFT JOIN crop c ON rf.crop_id = c.id
+                WHERE fl.rainfall IS NOT NULL AND rf.rating IS NOT NULL
+            </when>
+            <when test="factor1 == 'rainfall' and factor2 == 'benefit'">
+                SELECT fl.rainfall as x_value, c.economic_benefit as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                INNER JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.rainfall IS NOT NULL AND c.economic_benefit IS NOT NULL
+            </when>
+            <!-- 日照时长 -->
+            <when test="factor1 == 'sunshine' and factor2 == 'yield'">
+                SELECT fl.sunshine as x_value, pr.actual_yield as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                LEFT JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.sunshine IS NOT NULL AND pr.actual_yield IS NOT NULL
+            </when>
+            <when test="factor1 == 'sunshine' and factor2 == 'rating'">
+                SELECT fl.sunshine as x_value, rf.rating as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code
+                LEFT JOIN crop c ON rf.crop_id = c.id
+                WHERE fl.sunshine IS NOT NULL AND rf.rating IS NOT NULL
+            </when>
+            <when test="factor1 == 'sunshine' and factor2 == 'benefit'">
+                SELECT fl.sunshine as x_value, c.economic_benefit as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                INNER JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.sunshine IS NOT NULL AND c.economic_benefit IS NOT NULL
+            </when>
+            <!-- 土壤 pH 值 -->
+            <when test="factor1 == 'ph' and factor2 == 'yield'">
+                SELECT fl.soil_ph as x_value, pr.actual_yield as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                LEFT JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.soil_ph IS NOT NULL AND pr.actual_yield IS NOT NULL
+            </when>
+            <when test="factor1 == 'ph' and factor2 == 'rating'">
+                SELECT fl.soil_ph as x_value, rf.rating as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN recommend_feedback rf ON fl.land_code = rf.farm_land_code
+                LEFT JOIN crop c ON rf.crop_id = c.id
+                WHERE fl.soil_ph IS NOT NULL AND rf.rating IS NOT NULL
+            </when>
+            <when test="factor1 == 'ph' and factor2 == 'benefit'">
+                SELECT fl.soil_ph as x_value, c.economic_benefit as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                INNER JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.soil_ph IS NOT NULL AND c.economic_benefit IS NOT NULL
+            </when>
+            <!-- 默认：土壤肥力与产量 -->
+            <otherwise>
+                SELECT fl.soil_fertility as x_value, pr.actual_yield as y_value, fl.land_code, c.crop_name
+                FROM farm_land fl
+                INNER JOIN planting_record pr ON fl.land_code = pr.farm_land_code
+                LEFT JOIN crop c ON pr.crop_id = c.id
+                WHERE fl.soil_fertility IS NOT NULL AND pr.actual_yield IS NOT NULL
+            </otherwise>
+        </choose>
+        ORDER BY x_value
+    </select>
+    
+    <!-- ==================== 用户行为分析 ==================== -->
+    
+    <!-- 用户种植偏好统计 -->
+    <select id="getUserPlantingPreference" resultType="java.util.Map">
+        SELECT
+            su.id as user_id,
+            su.nickname,
+            c.crop_name,
+            COUNT(pr.id) as plant_count
+        FROM sys_user su
+        INNER JOIN planting_record pr ON su.id = pr.user_id
+        INNER JOIN crop c ON pr.crop_id = c.id
+        WHERE su.role IN ('USER', 'FARMER', 'ADMIN')
+        GROUP BY su.id, su.nickname, c.crop_name
+        HAVING COUNT(pr.id) >= 1
+        ORDER BY su.id, plant_count DESC
+    </select>
+
+    <!-- 用户活跃度分布 -->
+    <select id="getUserActivityDistribution" resultType="java.util.Map">
+        SELECT
+            su.id as user_id,
+            su.nickname,
+            COUNT(DISTINCT pr.id) as planting_count,
+            COUNT(DISTINCT uf.id) as favorite_count,
+            COUNT(DISTINCT rf.id) as feedback_count
+        FROM sys_user su
+        LEFT JOIN planting_record pr ON su.id = pr.user_id
+        LEFT JOIN user_favorite uf ON su.id = uf.user_id
+        LEFT JOIN recommend_feedback rf ON su.id = rf.user_id
+        WHERE su.role IN ('USER', 'FARMER', 'ADMIN')
+        GROUP BY su.id, su.nickname
+        ORDER BY planting_count DESC
+    </select>
+
+    <!-- 用户评分统计 -->
+    <select id="getUserRatingStats" resultType="java.util.Map">
+        SELECT
+            su.id as user_id,
+            su.nickname,
+            COUNT(rf.id) as feedback_count,
+            AVG(rf.rating) as avg_rating,
+            MAX(rf.rating) as max_rating,
+            MIN(rf.rating) as min_rating
+        FROM sys_user su
+        INNER JOIN recommend_feedback rf ON su.id = rf.user_id
+        WHERE su.role IN ('USER', 'FARMER', 'ADMIN')
+        GROUP BY su.id, su.nickname
+        ORDER BY avg_rating DESC
+    </select>
+
+    <!-- 用户综合行为数据 -->
+    <select id="getUserComprehensiveData" resultType="java.util.Map">
+        SELECT
+            su.id as user_id,
+            su.nickname,
+            su.create_time as register_date,
+            COUNT(DISTINCT pr.id) as planting_count,
+            COUNT(DISTINCT uf.id) as favorite_count,
+            COUNT(DISTINCT rf.id) as feedback_count,
+            AVG(rf.rating) as avg_rating,
+            AVG(pr.actual_yield) as avg_yield
+        FROM sys_user su
+        LEFT JOIN planting_record pr ON su.id = pr.user_id
+        LEFT JOIN user_favorite uf ON su.id = uf.user_id
+        LEFT JOIN recommend_feedback rf ON su.id = rf.user_id
+        WHERE su.role IN ('USER', 'FARMER', 'ADMIN')
+        GROUP BY su.id, su.nickname, su.create_time
+        ORDER BY su.id
+    </select>
+    
+    <!-- ==================== 管理员驾驶舱 ==================== -->
+    
+    <!-- 关键指标统计 -->
+    <select id="getKeyMetrics" resultType="java.util.Map">
+        SELECT
+            (SELECT COUNT(*) FROM sys_user WHERE role IN ('USER', 'FARMER')) as total_users,
+            (SELECT COUNT(*) FROM farm_land) as total_farmlands,
+            (SELECT COUNT(*) FROM crop) as total_crops,
+            (SELECT COUNT(*) FROM planting_record) as total_plantings,
+            (SELECT COUNT(*) FROM recommend_feedback) as total_feedbacks,
+            (SELECT AVG(rating) FROM recommend_feedback) as avg_rating,
+            (SELECT AVG(actual_yield) FROM planting_record WHERE actual_yield IS NOT NULL) as avg_yield
+    </select>
+    
+    <!-- 最近活动记录 -->
+    <select id="getRecentActivities" resultType="java.util.Map">
+        (SELECT 
+            'planting' as activity_type,
+            su.nickname,
+            c.crop_name as content,
+            pr.create_time as activity_time
+        FROM planting_record pr
+        INNER JOIN sys_user su ON pr.user_id = su.id
+        INNER JOIN crop c ON pr.crop_id = c.id
+        ORDER BY pr.create_time DESC
+        LIMIT #{limit})
+        UNION ALL
+        (SELECT 
+            'feedback' as activity_type,
+            su.nickname,
+            CONCAT(c.crop_name, ' - 评分:', rf.rating) as content,
+            rf.create_time as activity_time
+        FROM recommend_feedback rf
+        INNER JOIN sys_user su ON rf.user_id = su.id
+        INNER JOIN crop c ON rf.crop_id = c.id
+        ORDER BY rf.create_time DESC
+        LIMIT #{limit})
+        ORDER BY activity_time DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 数据增长率统计 -->
+    <select id="getDataGrowthRate" resultType="java.util.Map">
+        SELECT 
+            -- 本月新增用户数
+            (SELECT COUNT(*) FROM sys_user 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')) as new_users_this_month,
+            -- 上月新增用户数
+            (SELECT COUNT(*) FROM sys_user 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 1 MONTH), '%Y-%m')) as new_users_last_month,
+            -- 本月新增种植记录
+            (SELECT COUNT(*) FROM planting_record 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')) as new_plantings_this_month,
+            -- 上月新增种植记录
+            (SELECT COUNT(*) FROM planting_record 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 1 MONTH), '%Y-%m')) as new_plantings_last_month,
+            -- 本月新增反馈
+            (SELECT COUNT(*) FROM recommend_feedback 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')) as new_feedbacks_this_month,
+            -- 上月新增反馈
+            (SELECT COUNT(*) FROM recommend_feedback 
+             WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 1 MONTH), '%Y-%m')) as new_feedbacks_last_month
+    </select>
+
+</mapper>

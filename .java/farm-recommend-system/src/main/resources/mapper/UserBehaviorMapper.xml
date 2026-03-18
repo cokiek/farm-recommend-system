@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.example.farmrecommendsystem.mapper.UserBehaviorMapper">
+
+    <!-- 查询所有用户行为记录 -->
+    <select id="selectAll" resultType="org.example.farmrecommendsystem.entity.UserBehavior">
+        SELECT 
+            id,
+            user_id as userId,
+            crop_id as cropId,
+            behavior_type as behaviorType,
+            farm_land_code as farmLandCode,
+            weight,
+            create_time as createTime
+        FROM user_behavior
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据用户ID查询行为记录 -->
+    <select id="selectByUserId" resultType="org.example.farmrecommendsystem.entity.UserBehavior">
+        SELECT 
+            id,
+            user_id as userId,
+            crop_id as cropId,
+            behavior_type as behaviorType,
+            farm_land_code as farmLandCode,
+            weight,
+            create_time as createTime
+        FROM user_behavior
+        WHERE user_id = #{userId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据作物ID查询行为记录 -->
+    <select id="selectByCropId" resultType="org.example.farmrecommendsystem.entity.UserBehavior">
+        SELECT 
+            id,
+            user_id as userId,
+            crop_id as cropId,
+            behavior_type as behaviorType,
+            farm_land_code as farmLandCode,
+            weight,
+            create_time as createTime
+        FROM user_behavior
+        WHERE crop_id = #{cropId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 插入用户行为记录 -->
+    <insert id="insert" parameterType="org.example.farmrecommendsystem.entity.UserBehavior">
+        INSERT INTO user_behavior (
+            user_id,
+            crop_id,
+            behavior_type,
+            farm_land_code,
+            weight,
+            create_time
+        ) VALUES (
+            #{userId},
+            #{cropId},
+            #{behaviorType},
+            #{farmLandCode},
+            #{weight},
+            #{createTime}
+        )
+    </insert>
+
+    <!-- 根据ID删除行为记录 -->
+    <delete id="deleteById">
+        DELETE FROM user_behavior WHERE id = #{id}
+    </delete>
+
+    <!-- 删除指定天数之前的旧行为记录 -->
+    <delete id="deleteOldBehaviors">
+        DELETE FROM user_behavior 
+        WHERE create_time &lt; DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </delete>
+
+</mapper>

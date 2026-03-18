@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.example.farmrecommendsystem.mapper.EmailVerifyCodeMapper">
+    <!-- 查询邮箱最新的有效验证码 -->
+    <select id="selectLatestValidCode" resultType="org.example.farmrecommendsystem.entity.EmailVerifyCode">
+        SELECT * FROM email_verify_code
+        WHERE email = #{email}
+        AND expire_time > NOW()
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <!-- 删除邮箱的所有验证码 -->
+    <delete id="deleteByEmail">
+        DELETE FROM email_verify_code WHERE email = #{email}
+    </delete>
+</mapper>

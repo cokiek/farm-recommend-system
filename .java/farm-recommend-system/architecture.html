@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>耕地特征分析与作物智能推荐系统 - 架构图</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            padding: 30px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 10px;
+            color: #1a1a2e;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 14px;
+        }
+        .section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .section h2 {
+            font-size: 20px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+            display: inline-block;
+        }
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            overflow-x: auto;
+            padding: 10px 0;
+        }
+        .mermaid svg {
+            max-width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <h1>耕地特征分析与作物智能推荐系统</h1>
+    <p class="subtitle">farm-recommend-system &nbsp;|&nbsp; Spring Boot 2.7.18 + MyBatis-Plus + MySQL + Python K-means</p>
+
+    <!-- 1. 系统总体架构 -->
+    <div class="section">
+        <h2>一、系统总体架构</h2>
+        <div class="mermaid">
+graph TB
+    subgraph 前端["🖥️ 前端 (localhost:8081)"]
+        UI["Vue / 前端页面"]
+    end
+
+    subgraph 后端["☕ Spring Boot 后端 (localhost:8080)"]
+        direction TB
+        subgraph 横切关注点["横切关注点"]
+            AUTH["AuthInterceptor<br/>JWT认证拦截器"]
+            CORS["CorsConfig<br/>跨域配置"]
+            GEH["GlobalExceptionHandler<br/>全局异常处理"]
+            UC["UserContext<br/>ThreadLocal用户上下文"]
+        end
+
+        subgraph Controller层["Controller 层 (8个控制器, 52个API)"]
+            C1["SysUserController<br/>/user"]
+            C2["FarmLandController<br/>/farmLand"]
+            C3["CropController<br/>/crop"]
+            C4["PlantingRecordController<br/>/planting"]
+            C5["UserFavoriteController<br/>/favorite"]
+            C6["RecommendFeedbackController<br/>/feedback"]
+            C7["StatisticsController<br/>/statistics"]
+            C8["ExportController<br/>/export"]
+        end
+
+        subgraph Service层["Service 层 (6个接口 + 6个实现)"]
+            S1["SysUserService"]
+            S2["FarmLandService"]
+            S3["CropService"]
+            S4["PlantingRecordService"]
+            S5["UserFavoriteService"]
+            S6["RecommendFeedbackService"]
+        end
+
+        subgraph Mapper层["Mapper 层 (6个Mapper, 52个SQL)"]
+            M1["SysUserMapper"]
+            M2["FarmLandMapper"]
+            M3["CropMapper"]
+            M4["PlantingRecordMapper"]
+            M5["UserFavoriteMapper"]
+            M6["RecommendFeedbackMapper"]
+        end
+
+        subgraph 工具层["工具类"]
+            JWT["JwtUtil<br/>Token生成/解析"]
+            PY["PythonCallUtil<br/>Python脚本调用"]
+            EX["ExportUtil<br/>Excel/CSV导出"]
+        end
+    end
+
+    subgraph 外部["外部系统"]
+        DB[("🗄️ MySQL<br/>farm_recommend<br/>6张表")]
+        PYTHON["🐍 Python 3.9<br/>K-means聚类脚本"]
+    end
+
+    UI -->|"HTTP REST<br/>Bearer Token"| AUTH
+    AUTH --> Controller层
+    Controller层 --> Service层
+    Service层 --> Mapper层
+    Mapper层 -->|"MyBatis-Plus"| DB
+    S2 -->|"ProcessBuilder"| PY
+    PY -->|"JSON数据交换"| PYTHON
+    C8 --> EX
+    AUTH --> JWT
+    AUTH --> UC
+
+    style 前端 fill:#e8f5e9,stroke:#4caf50,stroke-width:2px
+    style 后端 fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style 外部 fill:#fff3e0,stroke:#ff9800,stroke-width:2px
+    style 横切关注点 fill:#fce4ec,stroke:#e91e63,stroke-width:1px
+    style Controller层 fill:#e8eaf6,stroke:#3f51b5,stroke-width:1px
+    style Service层 fill:#f3e5f5,stroke:#9c27b0,stroke-width:1px
+    style Mapper层 fill:#e0f7fa,stroke:#00bcd4,stroke-width:1px
+    style 工具层 fill:#fff8e1,stroke:#ffc107,stroke-width:1px
+        </div>
+    </div>
+
+    <!-- 2. 数据库ER图 -->
+    <div class="section">
+        <h2>二、数据库 ER 关系图</h2>
+        <div class="mermaid">
+erDiagram
+    SYS_USER {
+        bigint id PK "主键自增"
+        varchar username UK "用户名(唯一)"
+        varchar password "BCrypt加密"
+        varchar nickname "昵称"
+        varchar phone "手机号"
+        varchar email "邮箱"
+        varchar role "角色: ADMIN/FARMER"
+        int status "状态: 0禁用/1启用"
+        datetime create_time "创建时间"
+        datetime update_time "更新时间"
+    }
+
+    FARM_LAND {
+        int id PK "主键自增"
+        varchar land_code UK "地块编号(唯一)"
+        double soil_fertility "土壤肥力"
+        double soil_ph "土壤pH值"
+        double rainfall "降水量mm"
+        double sunshine "日照时长h"
+        double nitrogen "氮含量"
+        double phosphorus "磷含量"
+        double potassium "钾含量"
+        varchar soil_texture "土壤质地"
+        double avg_temperature "年均温度"
+        int frost_free_period "无霜期(天)"
+        int cluster_label "聚类标签"
+        datetime create_time "创建时间"
+    }
+
+    CROP {
+        int id PK "主键自增"
+        varchar crop_name UK "作物名称(唯一)"
+        int adapt_cluster_label "适配聚类标签"
+        double economic_benefit "经济效益"
+        text planting_suggestion "种植建议"
+        datetime create_time "创建时间"
+    }
+
+    PLANTING_RECORD {
+        int id PK "主键自增"
+        bigint user_id FK "用户ID"
+        varchar farm_land_code FK "地块编号"
+        int crop_id FK "作物ID"
+        date planting_date "种植日期"
+        date harvest_date "收获日期"
+        double actual_yield "实际产量"
+        varchar status "PLANNED/GROWING/HARVESTED"
+        text note "备注"
+        datetime create_time "创建时间"
+    }
+
+    USER_FAVORITE {
+        int id PK "主键自增"
+        bigint user_id FK "用户ID"
+        varchar farm_land_code FK "地块编号"
+        int crop_id FK "作物ID"
+        text note "备注"
+        datetime create_time "创建时间"
+    }
+
+    RECOMMEND_FEEDBACK {
+        int id PK "主键自增"
+        bigint user_id FK "用户ID"
+        varchar farm_land_code FK "地块编号"
+        int crop_id FK "作物ID"
+        int rating "评分1-5"
+        text comment "评论"
+        double actual_yield "实际产量"
+        datetime create_time "创建时间"
+    }
+
+    SYS_USER ||--o{ PLANTING_RECORD : "种植"
+    SYS_USER ||--o{ USER_FAVORITE : "收藏"
+    SYS_USER ||--o{ RECOMMEND_FEEDBACK : "反馈"
+    FARM_LAND ||--o{ PLANTING_RECORD : "耕地"
+    FARM_LAND ||--o{ USER_FAVORITE : "耕地"
+    FARM_LAND ||--o{ RECOMMEND_FEEDBACK : "耕地"
+    CROP ||--o{ PLANTING_RECORD : "作物"
+    CROP ||--o{ USER_FAVORITE : "作物"
+    CROP ||--o{ RECOMMEND_FEEDBACK : "作物"
+    FARM_LAND }o--o{ CROP : "聚类标签匹配"
+        </div>
+    </div>
+
+    <!-- 3. 核心推荐业务流程 -->
+    <div class="section">
+        <h2>三、核心推荐业务流程</h2>
+        <div class="mermaid">
+flowchart LR
+    subgraph 数据采集["1️⃣ 数据采集"]
+        A1["录入耕地特征数据<br/>肥力/pH/氮磷钾<br/>降水/日照/温度"]
+    end
+
+    subgraph 聚类分析["2️⃣ 聚类分析"]
+        B1["Java 提取耕地数据"] --> B2["JSON序列化"]
+        B2 --> B3["Python K-means<br/>聚类运算"]
+        B3 --> B4["返回聚类标签"]
+        B4 --> B5["持久化聚类结果<br/>到数据库"]
+    end
+
+    subgraph 智能推荐["3️⃣ 智能推荐"]
+        C1["查询耕地聚类标签"] --> C2["匹配适配作物<br/>adapt_cluster_label"]
+        C2 --> C3["返回推荐作物列表<br/>含经济效益/种植建议"]
+    end
+
+    subgraph 用户交互["4️⃣ 用户交互"]
+        D1["收藏种植方案"]
+        D2["创建种植记录"]
+        D3["提交反馈评分"]
+    end
+
+    subgraph 数据分析["5️⃣ 数据分析"]
+        E1["仪表盘统计"]
+        E2["作物评分排行"]
+        E3["聚类分布可视化"]
+        E4["Excel/CSV导出"]
+    end
+
+    数据采集 --> 聚类分析
+    聚类分析 --> 智能推荐
+    智能推荐 --> 用户交互
+    用户交互 --> 数据分析
+
+    style 数据采集 fill:#e8f5e9,stroke:#4caf50,stroke-width:2px
+    style 聚类分析 fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style 智能推荐 fill:#fff3e0,stroke:#ff9800,stroke-width:2px
+    style 用户交互 fill:#f3e5f5,stroke:#9c27b0,stroke-width:2px
+    style 数据分析 fill:#fce4ec,stroke:#e91e63,stroke-width:2px
+        </div>
+    </div>
+
+    <!-- 4. 认证授权流程 -->
+    <div class="section">
+        <h2>四、认证授权流程</h2>
+        <div class="mermaid">
+sequenceDiagram
+    participant U as 前端用户
+    participant I as AuthInterceptor
+    participant C as Controller
+    participant JWT as JwtUtil
+    participant UC as UserContext
+    participant S as Service
+    participant DB as MySQL
+
+    Note over U,DB: 登录流程
+    U->>C: POST /user/login {username, password}
+    C->>S: loginWithToken()
+    S->>DB: 查询用户
+    DB-->>S: 用户信息
+    S->>S: BCrypt验证密码
+    S->>JWT: generateToken(userId, username, role)
+    JWT-->>S: JWT Token (24h有效)
+    S-->>C: Token
+    C-->>U: Result.success(token)
+
+    Note over U,DB: 认证请求流程
+    U->>I: GET /farmLand/list<br/>Header: Authorization: Bearer xxx
+    I->>JWT: parseToken(token)
+    JWT-->>I: {userId, username, role}
+    I->>UC: setCurrentUser(userId, username, role)
+    I-->>C: 放行请求
+    C->>UC: getCurrentUserId()
+    C->>S: 业务处理
+    S->>DB: 数据查询
+    DB-->>S: 数据
+    S-->>C: 结果
+    C-->>U: Result.success(data)
+    I->>UC: clear() (afterCompletion)
+
+    Note over U,DB: 未认证请求
+    U->>I: GET /farmLand/list (无Token)
+    I-->>U: 401 Unauthorized
+        </div>
+    </div>
+
+    <!-- 5. API端点总览 -->
+    <div class="section">
+        <h2>五、API 端点总览</h2>
+        <div class="mermaid">
+flowchart LR
+    subgraph API["REST API 端点 (52个)"]
+        direction TB
+        subgraph user["/user (6)"]
+            direction LR
+            u1["POST /register"]
+            u2["POST /login"]
+            u3["GET /info"]
+            u4["GET /list 🔒"]
+            u5["PUT /update 🔒"]
+            u6["PUT /status 🔒"]
+        end
+
+        subgraph farmland["/farmLand (10)"]
+            direction LR
+            f1["GET /list"]
+            f2["GET /page"]
+            f3["GET /get/{code}"]
+            f4["POST /add"]
+            f5["PUT /update"]
+            f6["DELETE /delete/{code}"]
+            f7["GET /cluster ⭐"]
+            f8["GET /getByCluster/{label}"]
+            f9["GET /cluster/bindData"]
+            f10["GET /recommendCrop ⭐"]
+        end
+
+        subgraph crop["/crop (7)"]
+            direction LR
+            cr1["GET /list"]
+            cr2["GET /page"]
+            cr3["GET /getByCluster/{label}"]
+            cr4["GET /get/{name}"]
+            cr5["POST /add"]
+            cr6["PUT /update"]
+            cr7["DELETE /delete/{name}"]
+        end
+
+        subgraph planting["/planting (7)"]
+            direction LR
+            p1["GET /my"]
+            p2["GET /page"]
+            p3["POST /add"]
+            p4["PUT /update"]
+            p5["DELETE /delete/{id}"]
+            p6["GET /list 🔒"]
+            p7["GET /countByStatus"]
+        end
+
+        subgraph favorite["/favorite (5)"]
+            direction LR
+            fv1["GET /list"]
+            fv2["GET /page"]
+            fv3["POST /add"]
+            fv4["DELETE /delete/{id}"]
+            fv5["GET /check"]
+        end
+
+        subgraph feedback["/feedback (8)"]
+            direction LR
+            fb1["GET /my"]
+            fb2["GET /list 🔒"]
+            fb3["POST /add"]
+            fb4["PUT /update"]
+            fb5["DELETE /delete/{id}"]
+            fb6["GET /stats 🔒"]
+            fb7["GET /avgRating/{cropId}"]
+            fb8["GET /cropRatingRank"]
+        end
+
+        subgraph stats["/statistics (6)"]
+            direction LR
+            st1["GET /dashboard"]
+            st2["GET /farmland"]
+            st3["GET /crop"]
+            st4["GET /cluster-distribution"]
+            st5["GET /feedback"]
+            st6["GET /planting"]
+        end
+
+        subgraph export["/export (3)"]
+            direction LR
+            ex1["GET /farmland/excel"]
+            ex2["GET /crop/excel"]
+            ex3["GET /farmland/csv"]
+        end
+    end
+
+    style user fill:#e8f5e9,stroke:#4caf50
+    style farmland fill:#e3f2fd,stroke:#2196f3
+    style crop fill:#fff3e0,stroke:#ff9800
+    style planting fill:#f3e5f5,stroke:#9c27b0
+    style favorite fill:#fce4ec,stroke:#e91e63
+    style feedback fill:#e0f7fa,stroke:#00bcd4
+    style stats fill:#fff8e1,stroke:#ffc107
+    style export fill:#efebe9,stroke:#795548
+        </div>
+    </div>
+
+    <!-- 6. 包结构图 -->
+    <div class="section">
+        <h2>六、包结构与依赖关系</h2>
+        <div class="mermaid">
+flowchart TB
+    subgraph pkg["org.example.farmrecommendsystem"]
+        APP["FarmRecommendSystemApplication<br/>启动类 + 数据初始化"]
+
+        subgraph common["common/"]
+            R["Result.java<br/>统一返回结果"]
+            UCX["UserContext.java<br/>ThreadLocal上下文"]
+            GEX["GlobalExceptionHandler<br/>全局异常处理"]
+        end
+
+        subgraph config["config/"]
+            AI["AuthInterceptor<br/>JWT认证拦截"]
+            CC["CorsConfig<br/>跨域+拦截器注册"]
+            MPC["MyBatisPlusConfig<br/>分页插件配置"]
+        end
+
+        subgraph entity["entity/ (6个)"]
+            E1["SysUser"]
+            E2["FarmLand"]
+            E3["Crop"]
+            E4["PlantingRecord"]
+            E5["UserFavorite"]
+            E6["RecommendFeedback"]
+        end
+
+        subgraph controller["controller/ (8个)"]
+            CT1["SysUserController"]
+            CT2["FarmLandController"]
+            CT3["CropController"]
+            CT4["PlantingRecordController"]
+            CT5["UserFavoriteController"]
+            CT6["RecommendFeedbackController"]
+            CT7["StatisticsController"]
+            CT8["ExportController"]
+        end
+
+        subgraph service["service/ (6接口+6实现)"]
+            SV1["SysUserService<br/>→ SysUserServiceImpl"]
+            SV2["FarmLandService<br/>→ FarmLandServiceImpl"]
+            SV3["CropService<br/>→ CropServiceImpl"]
+            SV4["PlantingRecordService<br/>→ PlantingRecordServiceImpl"]
+            SV5["UserFavoriteService<br/>→ UserFavoriteServiceImpl"]
+            SV6["RecommendFeedbackService<br/>→ RecommendFeedbackServiceImpl"]
+        end
+
+        subgraph mapper["mapper/ (6个)"]
+            MP1["SysUserMapper"]
+            MP2["FarmLandMapper"]
+            MP3["CropMapper"]
+            MP4["PlantingRecordMapper"]
+            MP5["UserFavoriteMapper"]
+            MP6["RecommendFeedbackMapper"]
+        end
+
+        subgraph util["util/ (3个)"]
+            JU["JwtUtil<br/>JWT生成/解析"]
+            PU["PythonCallUtil<br/>Python调用"]
+            EU["ExportUtil<br/>导出工具"]
+        end
+    end
+
+    controller --> service
+    service --> mapper
+    controller --> entity
+    service --> entity
+    mapper --> entity
+    config --> common
+    config --> util
+    controller --> common
+
+    style common fill:#fce4ec,stroke:#e91e63
+    style config fill:#fff3e0,stroke:#ff9800
+    style entity fill:#e8f5e9,stroke:#4caf50
+    style controller fill:#e3f2fd,stroke:#2196f3
+    style service fill:#f3e5f5,stroke:#9c27b0
+    style mapper fill:#e0f7fa,stroke:#00bcd4
+    style util fill:#fff8e1,stroke:#ffc107
+        </div>
+    </div>
+
+    <!-- 7. 技术栈 -->
+    <div class="section">
+        <h2>七、技术栈全景</h2>
+        <div class="mermaid">
+block-beta
+    columns 4
+
+    block:backend["后端框架"]:2
+        A["Spring Boot 2.7.18"]
+        B["MyBatis-Plus 3.5.3.1"]
+    end
+    block:lang["编程语言"]:2
+        C["Java 1.8"]
+        D["Python 3.9"]
+    end
+
+    block:security["安全认证"]:2
+        E["Java-JWT 4.4.0"]
+        F["BCrypt 密码加密"]
+    end
+    block:data["数据处理"]:2
+        G["FastJSON 2.0.43"]
+        H["Apache POI 5.2.3"]
+    end
+
+    block:db["数据存储"]:2
+        I["MySQL 8.0.33"]
+        J["UTF8MB4编码"]
+    end
+    block:tool["开发工具"]:2
+        K["Lombok 1.18.30"]
+        L["Maven 构建"]
+    end
+
+    style backend fill:#e3f2fd,stroke:#2196f3
+    style lang fill:#e8f5e9,stroke:#4caf50
+    style security fill:#fce4ec,stroke:#e91e63
+    style data fill:#fff3e0,stroke:#ff9800
+    style db fill:#f3e5f5,stroke:#9c27b0
+    style tool fill:#e0f7fa,stroke:#00bcd4
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            },
+            sequence: {
+                useMaxWidth: true,
+                wrap: true
+            },
+            er: {
+                useMaxWidth: true
+            }
+        });
+    </script>
+</body>
+</html>

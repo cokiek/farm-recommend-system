@@ -1,0 +1,3 @@
+$json = '[{"landCode":"FL001","soilFertility":75,"soilPh":6.5,"rainfall":800,"sunshine":2000,"nitrogen":50,"phosphorus":30,"potassium":40,"avgTemperature":20}]'
+$json | Out-File -FilePath "d:\Graduation Project\input.json" -Encoding utf8
+$process = Start-Process -FilePath "C:\Users\86191\AppData\Local\Programs\Python\Python39\python.exe" -ArgumentList "d:\Graduation Project\.java\farm-recommend-system\src\main\resources\static\scripts\random_forest.py","--stdin" -NoNewWindow -Wait -PassThru -RedirectStandardInput "d:\Graduation Project\input.json" -RedirectStandardOutput "d:\Graduation Project\output.json" -RedirectStandardError "d:\Graduation Project\error.log"

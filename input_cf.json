@@ -1,0 +1,1 @@
+[{"user_id":1,"crop_id":1,"behavior_type":"VIEW","weight":1.0},{"user_id":1,"crop_id":2,"behavior_type":"FAVORITE","weight":2.0},{"user_id":2,"crop_id":1,"behavior_type":"VIEW","weight":1.0},{"user_id":2,"crop_id":4,"behavior_type":"FAVORITE","weight":2.0}]

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.example.farmrecommendsystem.mapper.CropSeasonMapper">
+
+    <!-- 查询所有作物季节信息 -->
+    <select id="selectAll" resultType="org.example.farmrecommendsystem.entity.CropSeason">
+        SELECT 
+            id,
+            crop_id as cropId,
+            season,
+            planting_start_month as plantingStartMonth,
+            planting_end_month as plantingEndMonth,
+            harvest_month as harvestMonth,
+            min_temperature as minTemperature,
+            max_temperature as maxTemperature,
+            frost_tolerance as frostTolerance,
+            water_requirement as waterRequirement,
+            growth_days as growthDays,
+            create_time as createTime
+        FROM crop_season
+    </select>
+
+    <!-- 根据季节查询作物季节信息 -->
+    <select id="selectBySeason" resultType="org.example.farmrecommendsystem.entity.CropSeason">
+        SELECT 
+            id,
+            crop_id as cropId,
+            season,
+            planting_start_month as plantingStartMonth,
+            planting_end_month as plantingEndMonth,
+            harvest_month as harvestMonth,
+            min_temperature as minTemperature,
+            max_temperature as maxTemperature,
+            frost_tolerance as frostTolerance,
+            water_requirement as waterRequirement,
+            growth_days as growthDays,
+            create_time as createTime
+        FROM crop_season
+        WHERE season = #{season}
+    </select>
+
+    <!-- 根据作物ID查询季节信息 -->
+    <select id="selectByCropId" resultType="org.example.farmrecommendsystem.entity.CropSeason">
+        SELECT 
+            id,
+            crop_id as cropId,
+            season,
+            planting_start_month as plantingStartMonth,
+            planting_end_month as plantingEndMonth,
+            harvest_month as harvestMonth,
+            min_temperature as minTemperature,
+            max_temperature as maxTemperature,
+            frost_tolerance as frostTolerance,
+            water_requirement as waterRequirement,
+            growth_days as growthDays,
+            create_time as createTime
+        FROM crop_season
+        WHERE crop_id = #{cropId}
+    </select>
+
+    <!-- 根据作物ID和季节查询 -->
+    <select id="selectByCropAndSeason" resultType="org.example.farmrecommendsystem.entity.CropSeason">
+        SELECT 
+            id,
+            crop_id as cropId,
+            season,
+            planting_start_month as plantingStartMonth,
+            planting_end_month as plantingEndMonth,
+            harvest_month as harvestMonth,
+            min_temperature as minTemperature,
+            max_temperature as maxTemperature,
+            frost_tolerance as frostTolerance,
+            water_requirement as waterRequirement,
+            growth_days as growthDays,
+            create_time as createTime
+        FROM crop_season
+        WHERE crop_id = #{cropId} AND season = #{season}
+    </select>
+
+    <!-- 插入作物季节信息 -->
+    <insert id="insert" parameterType="org.example.farmrecommendsystem.entity.CropSeason">
+        INSERT INTO crop_season (
+            crop_id, season, planting_start_month, planting_end_month,
+            harvest_month, min_temperature, max_temperature, frost_tolerance,
+            water_requirement, growth_days
+        ) VALUES (
+            #{cropId}, #{season}, #{plantingStartMonth}, #{plantingEndMonth},
+            #{harvestMonth}, #{minTemperature}, #{maxTemperature}, #{frostTolerance},
+            #{waterRequirement}, #{growthDays}
+        )
+    </insert>
+
+    <!-- 更新作物季节信息 -->
+    <update id="update" parameterType="org.example.farmrecommendsystem.entity.CropSeason">
+        UPDATE crop_season
+        SET planting_start_month = #{plantingStartMonth},
+            planting_end_month = #{plantingEndMonth},
+            harvest_month = #{harvestMonth},
+            min_temperature = #{minTemperature},
+            max_temperature = #{maxTemperature},
+            frost_tolerance = #{frostTolerance},
+            water_requirement = #{waterRequirement},
+            growth_days = #{growthDays}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

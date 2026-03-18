@@ -1,0 +1,73 @@
+# 服务器配置
+server:
+  port: 8080  # 后端端口，和前端axios的baseURL保持一致
+
+# 数据库配置
+spring:
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/farm_recommend?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root  # 你的MySQL账号
+    password: al1346798520  # 你的MySQL密码
+
+  # 邮箱配置
+  mail:
+    host: smtp.qq.com
+    port: 587
+    username: 2820829914@qq.com
+    password: krrgvmxgecbkdchg
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+# DeepSeek API 配置
+deepseek:
+  api:
+    key: sk-e0b02c037ce84e47b5ed1dd9a2922eaf
+    url: https://api.deepseek.com/chat/completions
+    timeout: 60000  # 60秒超时
+
+# RestTemplate 超时配置
+resttemplate:
+  connect-timeout: 60000
+  read-timeout: 60000
+  # 跨域配置（修复核心：用双引号包裹*，避免YAML解析错误）
+  web:
+    cors:
+      allowed-origins: "*"  # 允许所有来源（真机调试时使用）
+      allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+      allowed-headers: "*"  # 用双引号包裹*，解决解析异常
+      allow-credentials: true
+      max-age: 3600  # 可选：预检请求缓存时间
+
+# MyBatis-Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml  # Mapper.xml文件路径
+  type-aliases-package: org.example.farmrecommendsystem.entity  # 实体类包路径
+  configuration:
+    map-underscore-to-camel-case: true  # 下划线转驼峰
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl  # 打印SQL日志（开发环境用）
+
+# 作物推荐数据集路径（相对项目或工作目录），用于加载 data 下三个 CSV
+crop:
+  recommendation:
+    data:
+      path: ../../data
+
+# 新增日志配置，打印所有HTTP请求详情
+logging:
+  level:
+    # 打印Spring MVC请求日志（包含请求方法、URL、客户端IP）
+    org.springframework.web: DEBUG
+    # 打印你的Controller日志
+    org.example.farmrecommendsystem.controller: DEBUG
+    # 数据库日志（保留）
+    org.example.farmrecommendsystem.mapper: debug
